@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Glass Quiz Multiplayer</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Segoe UI',sans-serif;
+}
+
+body{
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:hidden;
+    background:linear-gradient(135deg,#ece5dc,#d9e3f5);
+    position:relative;
+}
+
+/* Fondo */
+
+body::before{
+    content:'';
+    position:absolute;
+    width:350px;
+    height:350px;
+    background:#8b5cf6;
+    border-radius:50%;
+    top:-100px;
+    left:-100px;
+    filter:blur(120px);
+    opacity:.55;
+}
+
+body::after{
+    content:'';
+    position:absolute;
+    width:350px;
+    height:350px;
+    background:#67e8f9;
+    border-radius:50%;
+    bottom:-100px;
+    right:-100px;
+    filter:blur(120px);
+    opacity:.55;
+}
+
+/* Flash */
+
+.flash{
+    position:fixed;
+    inset:0;
+    background:transparent;
+    pointer-events:none;
+    transition:.4s;
+    z-index:20;
+}
+
+.flash.correct{
+    background:rgba(191,255,0,.25);
+}
+
+.flash.wrong{
+    background:rgba(255,0,0,.25);
+}
+
+/* Caja */
+
+.container{
+
+    width:700px;
+    padding:40px;
+
+    border-radius:35px;
+
+    background:rgba(255,255,255,.08);
+
+    border:1px solid rgba(255,255,255,.22);
+
+    backdrop-filter:blur(22px);
+    -webkit-backdrop-filter:blur(22px);
+
+    box-shadow:
+    0 8px 32px rgba(0,0,0,.08),
+    inset 0 1px 1px rgba(255,255,255,.25);
+
+    position:relative;
+    z-index:5;
+}
+
+.container::before{
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:35px;
+
+    background:linear-gradient(
+        145deg,
+        rgba(255,255,255,.28),
+        rgba(255,255,255,.03)
+    );
+
+    pointer-events:none;
+}
+
+/* Títulos */
+
+h1{
+    color:#111;
+    margin-bottom:20px;
+    font-size:2rem;
+    text-align:center;
+}
+
+h2{
+    color:#222;
+    margin-bottom:20px;
+    font-size:1.2rem;
+}
+
+/* Pantallas */
+
+.screen{
+    display:none;
+    animation:fade .4s ease;
+}
+
+.screen.active{
+    display:block;
+}
+
+@keyframes fade{
+
+    from{
+        opacity:0;
+        transform:translateY(10px);
+    }
+
+    to{
+        opacity:1;
+        transform:translateY(0);
+    }
+}
+
+/* Inputs */
+
+input,
+select{
+
+    width:100%;
+    padding:16px;
+
+    margin-bottom:15px;
+
+    border:none;
+    outline:none;
+
+    border-radius:18px;
+
+    background:rgba(255,255,255,.18);
+
+    color:#111;
+    font-size:1rem;
+
+    backdrop-filter:blur(10px);
+}
+
+/* Barra tiempo */
+
+.timer-container{
+
+    width:100%;
+    height:14px;
+
+    background:rgba(255,255,255,.2);
+
+    border-radius:20px;
+
+    overflow:hidden;
+
+    margin-bottom:25px;
+}
+
+.timer-bar{
+
+    width:100%;
+    height:100%;
+
+    background:#bfff00;
+
+    transition:1s linear;
+}
+
+/* Opciones */
+
+.options{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:15px;
+}
+
+/* Botones */
+
+button{
+
+    padding:16px;
+
+    border:none;
+    border-radius:18px;
+
+    cursor:pointer;
+
+    background:rgba(255,255,255,.12);
+
+    border:1px solid rgba(255,255,255,.2);
+
+    color:#111;
+    font-size:1rem;
+    font-weight:600;
+
+    backdrop-filter:blur(12px);
+
+    transition:.25s;
+}
+
+button:hover{
+
+    background:#bfff00;
+
+    transform:translateY(-3px);
+
+    box-shadow:
+    0 0 20px rgba(191,255,0,.5);
+}
+
+.next{
+    width:100%;
+    margin-top:15px;
+}
+
+#pauseBtn{
+    width:100%;
+    margin-bottom:20px;
+}
+
+#nextTurnBtn{
+    width:100%;
+    margin-top:20px;
+}
+
+/* Mensajes */
+
+.message{
+
+    margin-top:25px;
+
+    text-align:center;
+
+    font-size:1.1rem;
+    font-weight:bold;
+
+    opacity:0;
+
+    transition:.3s;
+}
+
+.message.show{
+    opacity:1;
+}
+
+.bloque{
+    color:#000;
+    font-weight:900;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="flash" id="flash"></div>
+
+<div class="container">
+
+    <h1 id="playerTitle">Glass Quiz</h1>
+
+    <!-- CONFIG -->
+
+    <div class="screen active" id="setup">
+
+        <h2>Número de jugadores</h2>
+
+        <select id="numPlayers">
+            <option value="1">1 Jugador</option>
+            <option value="2">2 Jugadores</option>
+            <option value="3">3 Jugadores</option>
+            <option value="4">4 Jugadores</option>
+        </select>
+
+        <div id="playerInputs"></div>
+
+        <button class="next" onclick="startGame()">
+            Comenzar
+        </button>
+
+    </div>
+
+    <!-- QUIZ -->
+
+    <div class="screen" id="quiz">
+
+        <button id="pauseBtn" onclick="togglePause()">
+            Pausa
+        </button>
+
+        <div class="timer-container">
+            <div class="timer-bar" id="timerBar"></div>
+        </div>
+
+        <h2 id="questionText"></h2>
+
+        <div class="options" id="options"></div>
+
+        <div class="message" id="message"></div>
+
+        <button
+        id="nextTurnBtn"
+        class="next"
+        onclick="siguienteTurno()"
+        style="display:none;"
+        >
+        Siguiente jugador
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+/* VARIABLES */
+
+const bloques = [
+    "VERDE",
+    "ROSA",
+    "NARANJA",
+    "AMARILLO"
+];
+
+let players = [];
+let currentPlayer = 0;
+
+let tiempo = 10;
+let intervalo;
+
+let pausado = false;
+
+let preguntaActual = null;
+
+let respuestaBloqueada = false;
+
+let preguntasUsadas = [];
+
+let preguntasFalladas = [];
+
+/* PUNTOS */
+
+let puntos = {};
+
+/* PREGUNTAS */
+
+const preguntas = [
+
+{
+pregunta:"Las pluma de las aves son flexibles, pero muy resistentes",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Todas las aves vuelan",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Los huesos de las aves son:",
+opciones:[
+{texto:"No tienen huesos",correcta:false},
+{texto:"Huecos",correcta:true},
+{texto:"Cartilaginosos",correcta:false},
+{texto:"Macizos (sin cavidades de aire)",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué utilizan las aves para respirar?",
+opciones:[
+{texto:"Pulmones",correcta:true},
+{texto:"Branquias",correcta:false},
+{texto:"Piel",correcta:false},
+{texto:"Nariz",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál de estas es un ave?",
+opciones:[
+{texto:"Murciélago",correcta:false},
+{texto:"Pingüino",correcta:true},
+{texto:"Mariposa",correcta:false},
+{texto:"Pterodactylus",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué cubre el cuerpo de las aves?",
+opciones:[
+{texto:"Escamas",correcta:false},
+{texto:"Pelo",correcta:false},
+{texto:"Plumas",correcta:true}
+]
+},
+
+{
+pregunta:"Las aves ayudan a dispersar semillas.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál de estas aves no vuela?",
+opciones:[
+{texto:"Águila",correcta:false},
+{texto:"Avestruz",correcta:true},
+{texto:"Flamenco",correcta:false},
+{texto:"Frailecillo",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál es la función principal del pico?",
+opciones:[
+{texto:"Respirar",correcta:false},
+{texto:"Escuchar",correcta:false},
+{texto:"Alimentarse",correcta:true},
+{texto:"Dormir",correcta:false}
+]
+},
+
+{
+pregunta:"Los flamencos son rosados por su alimentación.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué sentido está muy desarrollado en muchas aves rapaces?",
+opciones:[
+{texto:"Vista",correcta:true},
+{texto:"Gusto",correcta:false},
+{texto:"Tacto",correcta:false},
+{texto:"Olfato",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál de estas aves es nocturna?",
+opciones:[
+{texto:"Paloma",correcta:false},
+{texto:"Lechuza",correcta:true},
+{texto:"Zanate mayor",correcta:false},
+{texto:"Cardenal norteño",correcta:false}
+]
+},
+
+{
+pregunta:"Todas las aves tienen el mismo tipo de pico.",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Las aves pueden comunicarse mediante cantos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves tienen columna vertebral.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave es conocida por imitar sonidos?",
+opciones:[
+{texto:"Cenzontle",correcta:true},
+{texto:"Halcón peregrino",correcta:false},
+{texto:"Búho cornudo",correcta:false},
+{texto:"Cuervo común",correcta:true}
+]
+},
+
+{
+pregunta:"¿Qué usan algunas aves para atraer pareja?",
+opciones:[
+{texto:"Sus plumas y cantos",correcta:true},
+{texto:"Sus garras gigantes",correcta:false},
+{texto:"Sus escamas",correcta:false},
+{texto:"Su instagram",correcta:false}
+]
+},
+
+{
+pregunta:"El huevo de las aves tiene una cáscara protectora.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál de estas aves puede nadar?",
+opciones:[
+{texto:"Pingüino",correcta:true},
+{texto:"Águila real",correcta:false},
+{texto:"Colibrí pico ancho",correcta:false},
+{texto:"Búho cornudo",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves tienen un corazón de cuatro cavidades.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves usan herramientas para obtener alimento.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave es famosa por su gran velocidad al correr 70 km/h?",
+opciones:[
+{texto:"Avestruz",correcta:true},
+{texto:"Halcón peregrino",correcta:false},
+{texto:"Correcaminos",correcta:false},
+{texto:"Piranga",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves tienen escamas en las patas.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál de estas aves se alimenta principalmente de néctar?",
+opciones:[
+{texto:"Colibrí pico ancho",correcta:true},
+{texto:"Zopilote",correcta:false},
+{texto:"Paloma de alas blancas",correcta:false},
+{texto:"Mariposa",correcta:false}
+]
+},
+
+{
+pregunta:"Los nidos sirven para proteger huevos y polluelos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué hacen muchas aves durante el cortejo?",
+opciones:[
+{texto:"Emiten vocalizaciones",correcta:true},
+{texto:"Pierden plumas",correcta:false},
+{texto:"Construyen nidos",correcta:true},
+{texto:"Pierden el pico",correcta:false}
+]
+},
+
+{
+pregunta:"¿Cuál de estas aves tiene patas adaptadas para nadar?",
+opciones:[
+{texto:"Pato real",correcta:true},
+{texto:"Garza blanca",correcta:false},
+{texto:"Chorlito",correcta:false},
+{texto:"Búho cornudo",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves viven en desiertos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué usan las aves para orientarse durante la migración?",
+opciones:[
+{texto:"El sol y el campo magnético",correcta:true},
+{texto:"Solo el viento",correcta:false},
+{texto:"Las olas del mar",correcta:false},
+{texto:"Las estrellas artificiales",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves necesitan oxígeno para vivir.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué tipo de ave es un águila?",
+opciones:[
+{texto:"Ave rapaz",correcta:true},
+{texto:"Ave acuática",correcta:false},
+{texto:"Ave cantora",correcta:false},
+{texto:"Ave terrestre",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves pueden vivir en ciudades.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave gira su cabeza 270 grados?",
+opciones:[
+{texto:"Búho",correcta:true},
+{texto:"Guacamaya roja",correcta:false},
+{texto:"Cernicalo americano",correcta:false},
+{texto:"Flamenco",correcta:false}
+]
+},
+
+{
+pregunta:"¿Por qué algunas aves viven cerca de flores?",
+opciones:[
+{texto:"Porque obtienen néctar e insectos",correcta:true},
+{texto:"Porque las flores producen sombra fría",correcta:false},
+{texto:"Porque las flores vuelan",correcta:false},
+{texto:"Porque necesitan barro",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves tienen colores muy brillantes ¿Para qué sirven frecuentemente?",
+opciones:[
+{texto:"Para producir energía",correcta:false},
+{texto:"Para camuflaje",correcta:false},
+{texto:"Para absorber agua",correcta:false},
+{texto:"Para atraer pareja",correcta:true}
+]
+},
+
+{
+pregunta:"¿Qué ventaja tiene un cuello largo en algunas aves acuáticas?",
+opciones:[
+{texto:"Volar más rápido",correcta:false},
+{texto:"Romper semillas",correcta:false},
+{texto:"Dormir mejor",correcta:false},
+{texto:"Alcanzar alimento en el agua",correcta:true}
+]
+},
+
+{
+pregunta:"¿Por qué algunas crias nacen sin plumas?",
+opciones:[
+{texto:"Porque aún están desarrollándose",correcta:true},
+{texto:"Porque nunca tendrán plumas",correcta:false},
+{texto:"Porque no volarán",correcta:false},
+{texto:"Porque mudan antes de nacer",correcta:false}
+]
+},
+
+{
+pregunta:"¿Por qué muchas aves cantan más durante la primavera?",
+opciones:[
+{texto:"Porque les sirve para ayudar a regular su temperatura",correcta:false},
+{texto:"Porque inicia la temporada reproductiva",correcta:true},
+{texto:"Porque están felices",correcta:false},
+{texto:"Porque migran menos",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ventaja tiene un ave que puede planear mucho tiempo?",
+opciones:[
+{texto:"Puede respirar bajo el agua",correcta:false},
+{texto:"No necesita alas",correcta:false},
+{texto:"Gasta menos energía al volar",correcta:true},
+{texto:"Vuela con más rapidez",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ventaja tiene un pico en forma de gancho en un ave rapaz?",
+opciones:[
+{texto:"Atrapar néctar",correcta:false},
+{texto:"Desgarrar carne",correcta:true},
+{texto:"Es atractivo para las hembras",correcta:false},
+{texto:"Mayor aerodinámica",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué estructura ayuda a las aves a volar?",
+opciones:[
+{texto:"Las alas",correcta:true},
+{texto:"Las aletas",correcta:false},
+{texto:"El pico corneo",correcta:false},
+{texto:"El hueso de la suerte",correcta:false}
+]
+},
+
+{
+pregunta:"Las plumas ayudan a las aves a mantener su temperatura corporal.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Todos los huevos de las aves son del mismo color.",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Todos los nidos de las aves son iguales en su forma.",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Todas las aves construyen nidos en árboles.",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Los colibríes pueden volar hacia atrás.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves migran largas distancias.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Aunque muchas aves vuelan, existe un grupo que perdió esa capacidad. ¿Cuál de estas sí pertenece a ese grupo?",
+opciones:[
+{texto:"Emu",correcta:true},
+{texto:"Grulla de Japón",correcta:false},
+{texto:"Faisán dorado",correcta:false},
+{texto:"Lechuza de campanario",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves comen frutos y luego expulsan las semillas lejos. ¿Qué ayudan a hacer?",
+opciones:[
+{texto:"Regenerar bosques",correcta:true},
+{texto:"Combatir plagas",correcta:false},
+{texto:"Ahuyentar depredadores",correcta:false},
+{texto:"Eliminar flores",correcta:false}
+]
+},
+
+{
+pregunta:"¿Por qué las aves suelen limpiar sus plumas constantemente?",
+opciones:[
+{texto:"Porque quieren cambiar de color",correcta:false},
+{texto:"Porque engrasan sus plumas con aceite",correcta:true},
+{texto:"Para perder peso",correcta:false},
+{texto:"Porque las plumas crecen diario",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves comen carroña. ¿Qué beneficio ecológico aporta esto?",
+opciones:[
+{texto:"No hay beneficio alguno, más que el del alimento",correcta:false},
+{texto:"Reducen acumulación de restos en descomposición",correcta:true},
+{texto:"Eliminan agua contaminada",correcta:false},
+{texto:"Destruyen vegetación",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué podría ocurrir si se destruyen humedales?",
+opciones:[
+{texto:"Muchas aves perderían refugio y alimento",correcta:true},
+{texto:"Las aves crecerían más",correcta:false},
+{texto:"Aumentaría el número de turistas y eso traería un beneficio económico",correcta:false},
+{texto:"No hay ninguna consecuencia",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué característica comparten las aves y los mamíferos?",
+opciones:[
+{texto:"Tienen pelo",correcta:false},
+{texto:"Ponen huevos",correcta:false},
+{texto:"Son de sangre caliente",correcta:true},
+{texto:"Mudan garras diariamente",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves arrojan restos de comida lejos del nido para evitar atraer depredadores.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué adaptación ayuda a un búho a cazar de noche?",
+opciones:[
+{texto:"Plumas silenciosas",correcta:true},
+{texto:"Patas palmeadas",correcta:false},
+{texto:"Visión nocturna",correcta:true},
+{texto:"Alas cortas",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves pueden detectar cambios estacionales para iniciar migraciones.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves necesitan dormir aunque algunas lo hagan por periodos cortos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ventaja tiene un ave al tener huesos ligeros?",
+opciones:[
+{texto:"No pierden calor",correcta:false},
+{texto:"Facilita el vuelo",correcta:true},
+{texto:"Les permite correr más rápido",correcta:false},
+{texto:"Hace crecer más plumas",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves pueden reconocer a otros individuos de su misma especie.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves jóvenes suelen aprender observando a los adultos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué función cumplen las alas además de volar?",
+opciones:[
+{texto:"Regular temperatura",correcta:true},
+{texto:"Respirar bajo el agua",correcta:false},
+{texto:"Manipular objetos",correcta:false},
+{texto:"Cambiar color del cuerpo",correcta:false}
+]
+},
+
+{
+pregunta:"Todas las plumas son del mismo tamaño y cumplne la misma funcion",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Las aves pueden emitir distintos sonidos dependiendo de la situación.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves esconden comida para sobrevivir en épocas difíciles.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave es más probable encontrar cazando roedores?",
+opciones:[
+{texto:"Halcón peregrino",correcta:true},
+{texto:"Murciélago",correcta:false},
+{texto:"Zopilote aura",correcta:false},
+{texto:"Zanate mayor",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave suele ser considerada símbolo de sabiduría?",
+opciones:[
+{texto:"Búho",correcta:true},
+{texto:"Calandria",correcta:false},
+{texto:"Tecolote llanero",correcta:false},
+{texto:"Carpintero cheje",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves pueden adaptarse a ambientes urbanos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves construyen nidos muy elaborados para atraer pareja.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Las aves son importantes para muchos ecosistemas.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Las lechuzas no deberían de existir porque en realidad son brujas",
+opciones:[
+{texto:"Verdadero",correcta:false},
+{texto:"Falso",correcta:true}
+]
+},
+
+{
+pregunta:"Algunas aves defienden agresivamente su territorio.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Las especies que no se distribuyen de forma natural pueden extinguir a las que sí",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves usan materiales humanos para construir nidos.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"1390 millones de aves mueren anualmente por colisiones",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave suele estar mejor adaptada para capturar peces desde el aire?",
+opciones:[
+{texto:"Martín pescador",correcta:true},
+{texto:"Cuervo común",correcta:false},
+{texto:"Cuitlacoche piquicurvo",correcta:false},
+{texto:"Pinzon mexicano",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué adaptación permite a muchas aves soportar climas fríos?",
+opciones:[
+{texto:"Plumas aislantes",correcta:true},
+{texto:"Picos blandos",correcta:false},
+{texto:"Buche",correcta:false},
+{texto:"Sacos aéreos",correcta:false}
+]
+},
+
+{
+pregunta:"Algunas aves usan exhibiciones de plumas durante el cortejo.",
+opciones:[
+{texto:"Verdadero",correcta:true},
+{texto:"Falso",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué ave suele anidar en cavidades de árboles?",
+opciones:[
+{texto:"Carpintero mexicano",correcta:true},
+{texto:"Quetzal",correcta:true},
+{texto:"Tecolote llanero",correcta:false},
+{texto:"Chipe rabadilla amarilla",correcta:false}
+]
+},
+
+{
+pregunta:"¿Qué grupo de aves suele cazar otros vertebrados?",
+opciones:[
+{texto:"Rapaces",correcta:true},
+{texto:"Granívoras",correcta:false},
+{texto:"De presa",correcta:true},
+{texto:"Nectarívora",correcta:false}
+]
+}
+
+];
+
+/* INPUTS */
+
+const numPlayers =
+document.getElementById("numPlayers");
+
+numPlayers.addEventListener("change",crearInputs);
+
+crearInputs();
+
+function crearInputs(){
+
+    const cantidad =
+    parseInt(numPlayers.value);
+
+    let html = "";
+
+    for(let i=1;i<=cantidad;i++){
+
+        html +=
+        `
+        <input
+        type="text"
+        placeholder="Nombre jugador ${i}"
+        id="player${i}"
+        >
+        `;
+    }
+
+    document.getElementById("playerInputs")
+    .innerHTML = html;
+}
+
+/* START GAME */
+
+function startGame(){
+
+    const cantidad =
+    parseInt(numPlayers.value);
+
+    players = [];
+
+    puntos = {};
+
+    for(let i=1;i<=cantidad;i++){
+
+        let nombre =
+        document.getElementById(`player${i}`).value;
+
+        if(nombre.trim() == ""){
+            nombre = `Jugador ${i}`;
+        }
+
+        players.push(nombre);
+
+        puntos[nombre] = 0;
+    }
+
+    document.getElementById("setup")
+    .classList.remove("active");
+
+    document.getElementById("quiz")
+    .classList.add("active");
+
+    cargarPregunta();
+}
+
+/* OBTENER PREGUNTA */
+
+function obtenerPregunta(){
+
+    let disponibles =
+    preguntas.filter((_,index)=>
+        !preguntasUsadas.includes(index)
+    );
+
+    if(disponibles.length == 0 &&
+       preguntasFalladas.length > 0){
+
+        disponibles =
+        preguntasFalladas.map(i=>preguntas[i]);
+    }
+
+    let pregunta =
+    disponibles[
+        Math.floor(Math.random()*disponibles.length)
+    ];
+
+    let index =
+    preguntas.indexOf(pregunta);
+
+    if(!preguntasUsadas.includes(index)){
+
+        preguntasUsadas.push(index);
+    }
+
+    return {
+        pregunta,
+        index
+    };
+}
+
+/* CARGAR PREGUNTA */
+
+function cargarPregunta(){
+
+    clearInterval(intervalo);
+
+    respuestaBloqueada = false;
+
+    tiempo = 10;
+
+    actualizarBarra();
+
+    iniciarTemporizador();
+
+    const resultado =
+    obtenerPregunta();
+
+    preguntaActual =
+    resultado.index;
+
+    const pregunta =
+    resultado.pregunta;
+
+    document.getElementById("playerTitle")
+    .innerHTML =
+    players[currentPlayer];
+
+    document.getElementById("questionText")
+    .innerHTML =
+    pregunta.pregunta;
+
+    const opciones =
+    document.getElementById("options");
+
+    opciones.innerHTML = "";
+
+    pregunta.opciones.forEach(op=>{
+
+        opciones.innerHTML +=
+        `
+        <button onclick="responder(${op.correcta})">
+            ${op.texto}
+        </button>
+        `;
+    });
+
+    document.getElementById("message")
+    .innerHTML = "";
+
+    document.getElementById("message")
+    .classList.remove("show");
+
+    document.getElementById("nextTurnBtn")
+    .style.display = "none";
+}
+
+/* TIMER */
+
+function iniciarTemporizador(){
+
+    intervalo = setInterval(()=>{
+
+        if(pausado) return;
+
+        tiempo--;
+
+        actualizarBarra();
+
+        if(tiempo <= 0){
+
+            clearInterval(intervalo);
+
+            siguienteTurno();
+        }
+
+    },1000);
+}
+
+function actualizarBarra(){
+
+    const porcentaje =
+    (tiempo / 10) * 100;
+
+    document.getElementById("timerBar")
+    .style.width =
+    porcentaje + "%";
+}
+
+/* RESPONDER */
+
+function responder(correcta){
+
+    if(respuestaBloqueada) return;
+
+    respuestaBloqueada = true;
+
+    clearInterval(intervalo);
+
+    document
+    .querySelectorAll("#options button")
+    .forEach(btn=>{
+
+        btn.disabled = true;
+
+        btn.style.pointerEvents = "none";
+
+        btn.style.opacity = ".6";
+    });
+
+    const flash =
+    document.getElementById("flash");
+
+    const message =
+    document.getElementById("message");
+
+    const nextBtn =
+    document.getElementById("nextTurnBtn");
+
+    nextBtn.style.display = "block";
+
+    const jugadorActual =
+    players[currentPlayer];
+
+    if(!correcta){
+
+        if(!preguntasFalladas.includes(preguntaActual)){
+
+            preguntasFalladas.push(preguntaActual);
+        }
+    }
+
+    if(correcta){
+
+        puntos[jugadorActual]++;
+
+        let bloque =
+        bloques[Math.floor(Math.random()*bloques.length)];
+
+        flash.className = "flash correct";
+
+        message.innerHTML =
+        `
+        Correcto
+
+        <br><br>
+
+        <span class="bloque">
+        Toma una carta del bloque ${bloque}
+        </span>
+        `;
+
+        message.style.color = "#7cff00";
+
+    }else{
+
+        flash.className = "flash wrong";
+
+        message.innerHTML =
+        `
+        Incorrecto
+
+        <br><br>
+
+        <span class="bloque">
+        Toma una carta del bloque NEGRO
+        </span>
+        `;
+
+        message.style.color = "#ff3b3b";
+    }
+
+    message.classList.add("show");
+
+    setTimeout(()=>{
+
+        flash.className = "flash";
+
+    },900);
+}
+
+/* GANADOR */
+
+function mostrarGanador(){
+
+    clearInterval(intervalo);
+
+    let ganador = "";
+    let maxPuntos = -1;
+
+    for(let jugador in puntos){
+
+        if(puntos[jugador] > maxPuntos){
+
+            maxPuntos = puntos[jugador];
+            ganador = jugador;
+        }
+    }
+
+    document.getElementById("playerTitle")
+    .innerHTML =
+    "Juego terminado";
+
+    document.getElementById("questionText")
+    .innerHTML =
+    `Ganador: ${ganador}`;
+
+    document.getElementById("options")
+    .innerHTML = "";
+
+    document.getElementById("message")
+    .innerHTML =
+    `
+    Respondió correctamente
+    ${maxPuntos} preguntas
+    `;
+
+    document.getElementById("message")
+    .classList.add("show");
+
+    document.getElementById("nextTurnBtn")
+    .style.display = "none";
+
+    document.getElementById("pauseBtn")
+    .style.display = "none";
+
+    document.getElementById("timerBar")
+    .style.width = "0%";
+}
+
+/* SIGUIENTE TURNO */
+
+function siguienteTurno(){
+
+    if(preguntasUsadas.length >= preguntas.length){
+
+        mostrarGanador();
+        return;
+    }
+
+    currentPlayer++;
+
+    if(currentPlayer >= players.length){
+
+        currentPlayer = 0;
+    }
+
+    cargarPregunta();
+}
+
+/* PAUSA */
+
+function togglePause(){
+
+    pausado = !pausado;
+
+    const btn =
+    document.getElementById("pauseBtn");
+
+    if(pausado){
+
+        clearInterval(intervalo);
+
+        btn.innerHTML = "Reanudar";
+
+    }else{
+
+        btn.innerHTML = "Pausa";
+
+        iniciarTemporizador();
+    }
+}
+
+</script>
+
+</body>
+</html>
